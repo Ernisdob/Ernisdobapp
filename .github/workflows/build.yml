@@ -32,7 +32,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: tgclient-android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon
 
       - name: Save APK as artifact
         uses: actions/upload-artifact@v4
