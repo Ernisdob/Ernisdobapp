@@ -30,6 +30,18 @@ jobs:
       - name: Unpack project
         run: unzip -q tgclient-android.zip
 
+      - name: Embed default API keys (optional, from repository secrets)
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          if [ -n "$TG_API_ID" ] && [ -n "$TG_API_HASH" ]; then
+            python3 -c "import json,os; json.dump({'api_id': int(os.environ['TG_API_ID']), 'api_hash': os.environ['TG_API_HASH']}, open('tgclient-android/app/src/main/assets/defaults.json','w'))"
+            echo "Default keys embedded"
+          else
+            echo "No secrets set - users will enter their own keys"
+          fi
+
       - name: Build debug APK
         working-directory: tgclient-android
         run: gradle assembleDebug --no-daemon
@@ -46,3 +58,4 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: TG Client build ${{ github.run_number }}
           files: tgclient-android/app/build/outputs/apk/debug/app-debug.apk
+          
