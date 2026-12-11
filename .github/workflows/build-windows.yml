@@ -1,0 +1,68 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unpack project
+        shell: bash
+        run: unzip -q tgclient-android.zip
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install telethon starlette uvicorn websockets python-multipart PySocks pyinstaller pywebview
+
+      - name: Embed default API keys (optional)
+        shell: bash
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          if [ -n "$TG_API_ID" ] && [ -n "$TG_API_HASH" ]; then
+            python -c "import json,os; json.dump({'api_id': int(os.environ['TG_API_ID']), 'api_hash': os.environ['TG_API_HASH']}, open('tgclient-android/app/src/main/python/defaults.json','w'))"
+          fi
+
+      - name: Build exe
+        shell: bash
+        working-directory: tgclient-android/app/src/main/python
+        run: |
+          ADD=""
+          [ -f defaults.json ] && ADD="--add-data defaults.json;."
+          pyinstaller --noconfirm --onedir --windowed --name ErniGram \
+            --add-data "../assets/static;static" $ADD \
+            --collect-all telethon --collect-submodules uvicorn --collect-submodules starlette \
+            --hidden-import websockets --hidden-import socks --hidden-import multipart \
+            --hidden-import main --hidden-import session_import --hidden-import webm2ogg \
+            windows_entry.py
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path tgclient-android/app/src/main/python/dist/ErniGram/* -DestinationPath ErniGram-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ErniGram-Windows
+          path: ErniGram-Windows.zip
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          name: ErniGram Windows ${{ github.run_number }}
+          files: ErniGram-Windows.zip
